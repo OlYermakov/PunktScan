@@ -560,17 +560,25 @@ export function textHeights(rows) {
 // Returns how many names changed.
 export function zeroForO(rows) {
   const parts = (name) => /^([A-Za-z]+)(\d.*)$/.exec(String(name ?? '').replace(/\s/g, ''));
-  const prefixes = new Set();
+  const prefixes = new Set(),
+    lengths = new Map();
   for (const r of rows) {
     const m = parts(r.name);
-    if (m && !/[Oo]$/.test(m[1])) prefixes.add(m[1].toUpperCase());
+    if (!m || /[Oo]$/.test(m[1])) continue;
+    prefixes.add(m[1].toUpperCase());
+    if (/^\d+$/.test(m[2])) lengths.set(m[2].length, (lengths.get(m[2].length) ?? 0) + 1);
   }
+  // The usual number of digits (GEL01 … GEL14: two), when most names agree on it.
+  const counted = [...lengths.values()].reduce((a, b) => a + b, 0);
+  const [usual] = [...lengths].find(([, n]) => n >= counted * 0.75) ?? [];
   let changed = 0;
   for (const r of rows) {
     const m = parts(r.name);
     if (!m || !/[Oo]$/.test(m[1]) || m[1].length < 2) continue;
     const head = m[1].slice(0, -1);
-    if (!prefixes.has(head.toUpperCase())) continue;
+    // VPO1 beside GEL01 … GEL14: with the O as a zero it has the usual two digits.
+    const short = /^\d+$/.test(m[2]) && m[2].length + 1 === usual;
+    if (!prefixes.has(head.toUpperCase()) && !short) continue;
     r.name = `${head}0${m[2]}`;
     r.uncertainChars ??= [[], [], [], []];
     r.uncertainChars[0] = [...new Set([...(r.uncertainChars[0] ?? []), head.length])];

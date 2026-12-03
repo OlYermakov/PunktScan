@@ -251,13 +251,18 @@ function harmonizeRows(rows) {
 
 async function wideRoles(w, grid, src, signal) {
   const samples = [];
-  for (const band of grid.rows.slice(0, 8)) {
+  let first = -1;
+  for (const [i, band] of grid.rows.slice(0, 8).entries()) {
     const texts = [];
     for (const cell of band) texts.push((await readRegion(w, src, signal, cell, 'name')).text);
-    if (texts.filter(coordinateLike).length >= 2) samples.push(texts);
+    if (texts.filter(coordinateLike).length < 2) continue;
+    if (first < 0) first = i;
+    samples.push(texts);
     if (samples.length >= 3) break;
   }
-  return samples.length ? gridRoles(samples) : null;
+  const roles = samples.length ? gridRoles(samples) : null;
+  // Rows above the first one with coordinates are the headings (Absteckpunkt Nr. over two lines).
+  return roles && { roles, first };
 }
 
 // Grid tables: every cell between the detected lines.
@@ -267,11 +272,13 @@ async function readGrid(w, grid, src, signal, width) {
     skipped = [];
   let autoOrder = null;
   const wide = grid.rows[0].length > 4,
-    roles = wide ? await wideRoles(w, grid, src, signal) : null;
+    layout = wide ? await wideRoles(w, grid, src, signal) : null,
+    roles = layout?.roles;
   // Without two coordinate columns the word reader judges the table instead.
   if (wide && !roles) return null;
   const total = grid.rows.length * (roles ?? grid.rows[0]).length;
   for (let i = 0; i < grid.rows.length; i++) {
+    if (i < (layout?.first ?? 0)) continue;
     const band = roles ? roles.map((k) => grid.rows[i][k]) : grid.rows[i],
       readings = [];
     for (let j = 0; j < band.length; j++) {

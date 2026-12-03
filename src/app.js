@@ -1,5 +1,5 @@
 import { gsi, csv, safeFilename } from './core.js?v=__BUILD__';
-import { findTable, fullQuad } from './imaging.js?v=__BUILD__';
+import { fullQuad } from './imaging.js?v=__BUILD__';
 import { uid, blank, state, source, ready, projectName } from './state.js?v=__BUILD__';
 import {
   LANGUAGES,
@@ -15,7 +15,6 @@ import {
   notice,
   imageFrom,
   canvas,
-  pixelsFor,
   download,
   esc,
   shareFile,
@@ -29,7 +28,7 @@ import {
   deleteProject,
 } from './storage.js?v=__BUILD__';
 import { snapshot, undo, render, renderPhoto, renderRows, setBusy } from './render.js?v=__BUILD__';
-import { addPhotos } from './photos.js?v=__BUILD__';
+import { addPhotos, frameOf } from './photos.js?v=__BUILD__';
 import { initFrameDrag } from './frame.js?v=__BUILD__';
 import { showScreen, renderFlow } from './flow.js?v=__BUILD__';
 import { recognize, cancelOcr } from './ocr.js?v=__BUILD__';
@@ -154,8 +153,7 @@ $('autoFrameBtn').onclick = async () => {
   const s = source();
   setBusy(true);
   try {
-    const px = await pixelsFor(s);
-    const q = findTable(px.data, s.width, s.height);
+    const q = frameOf(await imageFrom(s.image), s.upscale);
     if (q) {
       snapshot();
       s.quad = q;

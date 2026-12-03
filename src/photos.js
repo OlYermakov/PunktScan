@@ -6,6 +6,19 @@ import { save } from './storage.js?v=__BUILD__';
 import { t } from './i18n.js?v=__BUILD__';
 import { snapshot, render, setBusy } from './render.js?v=__BUILD__';
 
+// The automatic frame is found at the photo's own size: its thresholds are tuned to real
+// photos, and an enlarged small photo (511 × 384) smears the table's edge past them. The frame
+// is a fraction of the image either way.
+export function frameOf(image, upscale = 1) {
+  const w = Math.max(1, Math.round(image.width / Math.max(1, upscale))),
+    h = Math.max(1, Math.round(image.height / Math.max(1, upscale))),
+    c = canvas(w, h),
+    ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, w, h);
+  return findTable(ctx.getImageData(0, 0, w, h).data, w, h);
+}
+
 export async function addPhotos(files) {
   if (state.busy) return;
   if (state.project.sources.length + files.length > MAX_SOURCES) {
@@ -44,9 +57,8 @@ export async function addPhotos(files) {
       ctx.fillRect(0, 0, w, h);
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(im, 0, 0, w, h);
-      const px = ctx.getImageData(0, 0, w, h);
       await new Promise((r) => setTimeout(r, 0));
-      const quad = findTable(px.data, w, h) || fullQuad();
+      const quad = frameOf(c, ratio) || fullQuad();
       const s = {
         id: uid(),
         name: file.name,
@@ -57,6 +69,7 @@ export async function addPhotos(files) {
         order: 'auto',
         enhance: true,
         recognized: false,
+        ...(ratio > 1 ? { upscale: ratio } : {}),
       };
       state.project.sources.push(s);
       state.selected = s.id;

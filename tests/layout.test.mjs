@@ -394,6 +394,15 @@ test('a letter O before the digits is a zero when the column has the letters wit
   );
   assert.deepEqual(rows[0].uncertainChars[0], [3]);
   assert.equal(rows[2].uncertainChars, undefined);
+  // All VP names read with an O, beside GEL01 … GEL12: the two-digit names decide.
+  const more = ['GEL01', 'GEL02', 'GEL11', 'GEL12', 'VPO1', 'VPO2', 'PO12'].map((name) => ({
+    name,
+  }));
+  assert.equal(zeroForO(more), 2);
+  assert.deepEqual(
+    more.map((r) => r.name),
+    ['GEL01', 'GEL02', 'GEL11', 'GEL12', 'VP01', 'VP02', 'PO12'],
+  );
 });
 
 test('a wide grid keeps the point name, both coordinates and the height', () => {
