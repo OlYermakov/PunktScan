@@ -384,13 +384,17 @@ function gridFrom(p, w, h, steady, level = 135) {
     const span = vertical ? w : h,
       length = vertical ? h : w,
       positions = [],
-      score = [];
+      score = [],
+      greys = [];
     for (let a = 0; a < span; a++) {
       // Plain: dark pixels in total. Steady: the longest dark stretch, gaps up to 6 px bridged.
+      // A grey line (thinner in a PDF export) is light, but runs through nearly everything.
       let count = 0,
+        grey = 0,
         run = 0,
         gap = 0;
       for (let b = 0; b < length; b++) {
+        if (!steady && p[(vertical ? b * w + a : a * w + b) * 4] < level + 55) grey++;
         if (dark(vertical, a, b)) {
           if (!steady) count++;
           else {
@@ -401,7 +405,13 @@ function gridFrom(p, w, h, steady, level = 135) {
         } else if (steady && ++gap > 6) run = gap = 0;
       }
       score[a] = count / length;
-      if (count > length * 0.4) positions.push(a);
+      greys[a] = grey / length;
+    }
+    // A grey line is thin: a few pixels to either side, most of it is light again. Grey paper
+    // or a shadow is grey across a wide band and is no line.
+    for (let a = 0; a < span; a++) {
+      const thin = greys[a] > 0.7 && (greys[a - 4] ?? 0) < 0.35 && (greys[a + 4] ?? 0) < 0.35;
+      if (score[a] > 0.4 || thin) positions.push(a);
     }
     const groups = [];
     for (const pos of positions) {
@@ -427,18 +437,26 @@ function gridFrom(p, w, h, steady, level = 135) {
   if (!xs || !ys) return null;
   // The table's own border a little inside the frame is the edge, not one more narrow column.
   xs = xs.filter((x, i) => i === 0 || i === xs.length - 1 || (x > w * 0.05 && x < w * 0.95));
-  if (xs.length < 4 || xs.length > 5 || ys.length < 4) return null;
+  // A strip of one or two rows (a screenshot of a single point) has its top and bottom lines at
+  // the very edge, where they are not told from the frame: its height is then one band.
+  const strip = h <= w * 0.25;
+  if (xs.length < 4 || xs.length > 9 || (ys.length < 4 && !strip)) return null;
   if (xs.some((x, i) => i > 0 && x - xs[i - 1] < w * 0.1)) return null;
   const rows = [];
   for (let i = 1; i < ys.length; i++)
     if (ys[i] - ys[i - 1] > 20) {
       rows.push(
-        xs.slice(1).map((x, c) => ({
-          left: xs[c] + 10,
-          top: ys[i - 1] + 10,
-          width: Math.max(10, x - xs[c] - 20),
-          height: Math.max(10, ys[i] - ys[i - 1] - 20),
-        })),
+        xs.slice(1).map((x, c) => {
+          // Narrow cells of a wide table hold their numbers right up to the lines; a fixed
+          // margin would cut the last digit off.
+          const inset = Math.max(4, Math.min(10, Math.round((x - xs[c]) * 0.02)));
+          return {
+            left: xs[c] + inset,
+            top: ys[i - 1] + 10,
+            width: Math.max(10, x - xs[c] - 2 * inset),
+            height: Math.max(10, ys[i] - ys[i - 1] - 20),
+          };
+        }),
       );
     }
   return { rows, xs, ys };

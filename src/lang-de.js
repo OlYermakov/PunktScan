@@ -145,6 +145,7 @@ export default {
   'ocr.secondResult':
     ' Zweite Erkennung: {agreed} von {compared} Werten gleich gelesen, {replaced} übernommen.',
   'ocr.skipped': ' Es gibt übersprungene Zeilen — öffne „Erkennungsergebnis“.',
+  'ocr.textHeights': ' Die vierte Spalte enthält Text statt Höhen und wurde nicht übernommen.',
   'ocr.replaceConfirm':
     'Die erneute Erkennung ersetzt die Punkte dieses Fotos, einschließlich manueller Korrekturen. Fortfahren?',
   'ocr.done': 'Fertig',

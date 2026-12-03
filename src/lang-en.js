@@ -139,6 +139,7 @@ export default {
   'ocr.secondResult':
     ' Second recognition: {agreed} of {compared} values read the same, {replaced} taken over.',
   'ocr.skipped': ' Some rows were skipped — open “Recognition result”.',
+  'ocr.textHeights': ' The fourth column holds text, not heights, and was not taken over.',
   'ocr.replaceConfirm':
     'Recognizing again replaces the points of this photo, including manual corrections. Continue?',
   'ocr.done': 'Done',

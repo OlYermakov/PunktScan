@@ -144,6 +144,7 @@ export default {
   'ocr.secondResult':
     ' Seconda lettura: {agreed} valori su {compared} letti uguali, {replaced} ripresi.',
   'ocr.skipped': ' Alcune righe sono state saltate — apri «Risultato del riconoscimento».',
+  'ocr.textHeights': ' La quarta colonna contiene testo, non quote, e non è stata ripresa.',
   'ocr.replaceConfirm':
     'Un nuovo riconoscimento sostituisce i punti di questa foto, comprese le correzioni manuali. Continuare?',
   'ocr.done': 'Fatto',

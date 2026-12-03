@@ -10,6 +10,9 @@ import {
   disagreement,
   pointFromColumn,
   combineReadings,
+  textHeights,
+  zeroForO,
+  gridRoles,
 } from '../src/layout.js';
 
 const word = (text, x, y, w = 120, h = 30, confidence = 90) => ({
@@ -338,4 +341,69 @@ test('second reading: a confident name is kept when the second reader lost its s
     ['DT201', 'DT202', '203'],
   );
   assert.ok(rows.every((r) => r.disputed[0]));
+});
+
+test('words in the fourth column do not become heights', () => {
+  const row = (h) => ({ name: 'P', e: '3412792.070', n: '5547096.867', h });
+  const notes = ['600', '600.02', '600.02', '4600', '3', '1000', '1000'].map(row);
+  assert.deepEqual(textHeights(notes), { column: true, cells: 7 });
+  assert.ok(notes.every((r) => r.h === ''));
+  const heights = ['79.312', '80.446', '81,691', '.', '.1', ''].map(row);
+  assert.deepEqual(textHeights(heights), { column: false, cells: 2 });
+  assert.deepEqual(
+    heights.map((r) => r.h),
+    ['79.312', '80.446', '81,691', '', '', ''],
+  );
+  assert.deepEqual(textHeights([row(''), row('')]), { column: false, cells: 0 });
+});
+
+test('of two name columns, the one next to the coordinates is the point', () => {
+  const words = [];
+  ['01', '02', '03'].forEach((k, i) => {
+    const y = 60 + i * 50;
+    words.push(
+      word(`KS-1-${k}`, 20, y, 110),
+      word('KS', 300, y, 40),
+      word(`1${k}`, 350, y, 50),
+      word(`34127${91 + i}.325`, 520, y, 140),
+      word(`55471${10 + i}.982`, 760, y, 140),
+    );
+  });
+  const t = tableFromWords(words, 1000);
+  assert.deepEqual(
+    t.rows.map((r) => r.name),
+    ['KS 101', 'KS 102', 'KS 103'],
+  );
+  // One name column of separate words stays whole.
+  const one = tableFromWords(
+    words.filter((w) => !w.text.startsWith('KS-')),
+    1000,
+  );
+  assert.deepEqual(
+    one.rows.map((r) => r.name),
+    ['KS 101', 'KS 102', 'KS 103'],
+  );
+});
+
+test('a letter O before the digits is a zero when the column has the letters without it', () => {
+  const rows = ['GELO1', 'GELO9', 'GEL10', 'VPO1', 'VP03', 'BOX1', 'PO7'].map((name) => ({ name }));
+  assert.equal(zeroForO(rows), 3);
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['GEL01', 'GEL09', 'GEL10', 'VP01', 'VP03', 'BOX1', 'PO7'],
+  );
+  assert.deepEqual(rows[0].uncertainChars[0], [3]);
+  assert.equal(rows[2].uncertainChars, undefined);
+});
+
+test('a wide grid keeps the point name, both coordinates and the height', () => {
+  const rows = [
+    ['KS-2-01', 'KS201', '45,6+42.07', '3439914.1269', '5544987.1427', '97,240', 'Bestand'],
+    ['KS-2-03', 'KS203', '45,6+78.51', '3439896.7727', '5544955.0840', '97,785', 'Größe V'],
+  ];
+  assert.deepEqual(gridRoles(rows), [1, 3, 4, 5]);
+  // No heights beside the coordinates: three fields.
+  assert.deepEqual(gridRoles(rows.map((r) => [...r.slice(0, 5), 'AZK'])), [1, 3, 4]);
+  // No coordinates side by side: not a point table.
+  assert.equal(gridRoles([['KS201', '45,6+42.07', 'AZK', '97,240', 'x']]), null);
 });

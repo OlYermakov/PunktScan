@@ -142,6 +142,7 @@ export default {
   'ocr.secondResult':
     ' Drugie rozpoznawanie: {agreed} z {compared} wartości odczytane tak samo, {replaced} przejęte.',
   'ocr.skipped': ' Niektóre wiersze pominięto — otwórz „Wynik rozpoznawania”.',
+  'ocr.textHeights': ' Czwarta kolumna zawiera tekst, a nie wysokości, i nie została przejęta.',
   'ocr.replaceConfirm':
     'Ponowne rozpoznanie zastąpi punkty tego zdjęcia, łącznie z ręcznymi poprawkami. Kontynuować?',
   'ocr.done': 'Gotowe',

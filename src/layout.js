@@ -163,12 +163,33 @@ export function tableFromWords(words, width) {
   // Names: other words left of the first coordinate column on the row's line.
   const firstLeft = Math.min(...columns[0].tokens.map((t) => t.box.x0));
   const others = tokens.filter((t) => !t.value || t.box.x1 < firstLeft - height * 0.3);
-  const rows = bands.map((band) => {
-    const words = others
+  const nameWords = bands.map((band) =>
+    others
       .filter(
         (t) => t.box.x1 < firstLeft - height * 0.3 && Math.abs(level(t) - band.y) < height * 0.8,
       )
-      .sort((a, b) => a.cx - b.cx);
+      .sort((a, b) => a.cx - b.cx),
+  );
+  // Two name columns (Schacht Nr. KS-1-01 and Absteckpunkt KS 101): the words fall into separate
+  // runs across the page with a wide gap between them, each on most rows. The point is the one
+  // next to the coordinates.
+  const runs = [];
+  for (const w of nameWords.flat().sort((a, b) => a.box.x0 - b.box.x0)) {
+    const run = runs.at(-1);
+    if (run && w.box.x0 <= run.x1 + height * 2) run.x1 = Math.max(run.x1, w.box.x1);
+    else runs.push({ x0: w.box.x0, x1: w.box.x1 });
+  }
+  const named = nameWords.filter((list) => list.length).length,
+    inRun = (w, run) => w.box.x0 >= run.x0 && w.box.x1 <= run.x1,
+    common = runs.filter(
+      (run) => nameWords.filter((list) => list.some((w) => inRun(w, run))).length >= named * 0.6,
+    );
+  if (common.length >= 2)
+    nameWords.forEach((list, i) => {
+      nameWords[i] = list.filter((w) => inRun(w, common.at(-1)));
+    });
+  const rows = bands.map((band, bi) => {
+    const words = nameWords[bi];
     const cells = columns.map((_, ci) => band.cells[ci] ?? null);
     // Where a value or name was not found on the first pass, point at where it should be (the
     // column's usual extent on this row's line) so it can be read on its own.
@@ -510,4 +531,79 @@ export function uncertainIndices(text, chars, candidates = [], isName = false) {
       });
   }
   return [...marks].sort((a, b) => a - b);
+}
+
+// A fourth column of words (Kontrollschacht DN600, OK vorh. Gelände) is not heights, though the
+// digit reader finds numbers in it (600, 1000, .1). A column where fewer than half the values
+// look like a height (digits, a separator, decimals) is dropped; in a real height column, a
+// cell with fewer than two digits is a word, and is left empty. Returns what was done.
+export function textHeights(rows) {
+  const height = (v) => /^[+-]?\d{1,5}[.,]\d{1,4}$/.test(String(v ?? '').trim()),
+    filled = rows.filter((r) => String(r.h ?? '').trim());
+  if (!filled.length) return { column: false, cells: 0 };
+  const clear = (r) => {
+    r.h = '';
+    if (r.disputed) r.disputed[3] = false;
+    if (r.uncertainChars) r.uncertainChars[3] = [];
+  };
+  if (filled.filter((r) => height(r.h)).length * 2 < filled.length) {
+    filled.forEach(clear);
+    return { column: true, cells: filled.length };
+  }
+  const words = filled.filter((r) => (String(r.h).match(/\d/g) || []).length < 2);
+  words.forEach(clear);
+  return { column: false, cells: words.length };
+}
+
+// GELO1 among GEL10, GEL11: a letter O right before the digits, where the rest of the column
+// has the same letters without it, is a zero (GEL01). The character is marked for review.
+// Returns how many names changed.
+export function zeroForO(rows) {
+  const parts = (name) => /^([A-Za-z]+)(\d.*)$/.exec(String(name ?? '').replace(/\s/g, ''));
+  const prefixes = new Set();
+  for (const r of rows) {
+    const m = parts(r.name);
+    if (m && !/[Oo]$/.test(m[1])) prefixes.add(m[1].toUpperCase());
+  }
+  let changed = 0;
+  for (const r of rows) {
+    const m = parts(r.name);
+    if (!m || !/[Oo]$/.test(m[1]) || m[1].length < 2) continue;
+    const head = m[1].slice(0, -1);
+    if (!prefixes.has(head.toUpperCase())) continue;
+    r.name = `${head}0${m[2]}`;
+    r.uncertainChars ??= [[], [], [], []];
+    r.uncertainChars[0] = [...new Set([...(r.uncertainChars[0] ?? []), head.length])];
+    changed++;
+  }
+  return changed;
+}
+
+export const coordinateLike = (text) => /^\d{6,8}[.,]\d{1,4}$/.test(text.replace(/\s/g, ''));
+const heightLike = (text) => /^[+-]?\d{1,4}[.,]\d{1,4}$/.test(text.replace(/\s/g, ''));
+
+// Wide grids (Schacht Nr. | Absteckpunkt | Bau-km | Rechtswert | Hochwert | Höhe | Bemerkungen)
+// carry more than the four columns of a point. A few rows are read whole to find the two
+// coordinate columns side by side; the point name is the column just left of them and the
+// height the column right of them, when it holds heights. Returns the column of name, e, n
+// (and h), or null when the rows show no such pair.
+export function gridRoles(samples) {
+  const width = Math.max(...samples.map((s) => s.length));
+  const coords = [],
+    heights = [];
+  const share = (k, test) => {
+    const texts = samples.map((s) => (s[k] ?? '').replace(/\s/g, '')).filter(Boolean);
+    return texts.length > 0 && texts.filter(test).length >= texts.length / 2;
+  };
+  for (let k = 0; k < width; k++) {
+    coords.push(share(k, coordinateLike));
+    heights.push(share(k, heightLike));
+  }
+  const e = coords.findIndex((c, k) => c && coords[k + 1]);
+  // A chainage (45,6+42.07) can sit between the name and the coordinates: the name is the
+  // nearest column to the left that holds letters.
+  let name = e - 1;
+  while (name >= 0 && !share(name, (t) => /[A-Za-z]/.test(t))) name--;
+  if (e < 1 || name < 0) return null;
+  return heights[e + 2] ? [name, e, e + 1, e + 2] : [name, e, e + 1];
 }

@@ -24,6 +24,10 @@ import {
   borrowSeparators,
   pointFromColumn,
   combineReadings,
+  textHeights,
+  zeroForO,
+  gridRoles,
+  coordinateLike,
   uncertainIndices,
   disagreement,
 } from './layout.js?v=__BUILD__';
@@ -245,15 +249,30 @@ function harmonizeRows(rows) {
   return rows;
 }
 
+async function wideRoles(w, grid, src, signal) {
+  const samples = [];
+  for (const band of grid.rows.slice(0, 8)) {
+    const texts = [];
+    for (const cell of band) texts.push((await readRegion(w, src, signal, cell, 'name')).text);
+    if (texts.filter(coordinateLike).length >= 2) samples.push(texts);
+    if (samples.length >= 3) break;
+  }
+  return samples.length ? gridRoles(samples) : null;
+}
+
 // Grid tables: every cell between the detected lines.
 async function readGrid(w, grid, src, signal, width) {
   const rows = [],
     raw = [],
     skipped = [];
   let autoOrder = null;
-  const total = grid.rows.length * grid.rows[0].length;
+  const wide = grid.rows[0].length > 4,
+    roles = wide ? await wideRoles(w, grid, src, signal) : null;
+  // Without two coordinate columns the word reader judges the table instead.
+  if (wide && !roles) return null;
+  const total = grid.rows.length * (roles ?? grid.rows[0]).length;
   for (let i = 0; i < grid.rows.length; i++) {
-    const band = grid.rows[i],
+    const band = roles ? roles.map((k) => grid.rows[i][k]) : grid.rows[i],
       readings = [];
     for (let j = 0; j < band.length; j++) {
       progress(
@@ -526,8 +545,11 @@ export async function recognizeOne(s, signal) {
     let prepared = s.enhance ? rectify(input.data, s.width, s.height, quad, true) : plain;
     // Moire cleaning blurs before it raises the contrast. Thin, crisp strokes (a CAD export, a
     // screenshot) fade away in that blur: when almost all the writing is gone (2 % left on a CAD
-    // export, against 30 % or more on photos the cleaning helps), read the plain image.
-    if (prepared !== plain && ink(prepared.data) < 0.1 * ink(bare)) prepared = plain;
+    // export, against 30 % or more on photos the cleaning helps), read the plain image. On a
+    // one-row strip the lines are most of the ink, so the plain image counts too (0.7 % left).
+    const left = ink(prepared.data);
+    if (prepared !== plain && (left < 0.35 * ink(bare) || left < 0.05 * ink(plain.data)))
+      prepared = plain;
     return {
       quad: quad.map((p) => ({ ...p })),
       width: prepared.width,
@@ -615,6 +637,8 @@ export async function recognizeOne(s, signal) {
   }
   // Decimal points too small to read are put back where the rest of the column has them.
   if (result.columns) pointFromColumn(rows);
+  const words = result.columns ? textHeights(rows) : null;
+  zeroForO(rows);
   // E/N order: an explicit choice wins; otherwise the numbers themselves (zone digit of the
   // Rechtswert), then the headings, then E, N. A conflict with the headings is reported.
   const headingOrder = result.autoOrder ?? null,
@@ -671,6 +695,7 @@ export async function recognizeOne(s, signal) {
     message +
       orderNote +
       (second?.compared ? t('ocr.secondResult', second) : '') +
+      (words?.column ? t('ocr.textHeights') : '') +
       (skipped.length ? t('ocr.skipped') : ''),
   );
   render();

@@ -143,6 +143,7 @@ export default {
   'ocr.secondResult':
     ' Segundo reconocimiento: {agreed} de {compared} valores leídos igual, {replaced} adoptados.',
   'ocr.skipped': ' Se omitieron algunas filas: abre «Resultado del reconocimiento».',
+  'ocr.textHeights': ' La cuarta columna contiene texto, no alturas, y no se ha tomado.',
   'ocr.replaceConfirm':
     'Reconocer de nuevo sustituye los puntos de esta foto, incluidas las correcciones manuales. ¿Continuar?',
   'ocr.done': 'Listo',

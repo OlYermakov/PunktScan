@@ -30,14 +30,19 @@ export async function addPhotos(files) {
       }
       if (im.width * im.height > 60000000)
         throw new Error(t('photos.tooManyPixels', { name: file.name }));
-      const ratio = Math.min(1, MAX_IMAGE_SIDE / Math.max(im.width, im.height)),
+      // A screenshot of a row or two (613 × 48 px) is enlarged to 800 px on its long side, so the
+      // frame, grid and text have pixels enough; larger photos are only ever made smaller.
+      const side = Math.max(im.width, im.height);
+      if (im.width < 40 || im.height < 16)
+        throw new Error(t('photos.tooSmall', { name: file.name }));
+      const ratio = Math.min(MAX_IMAGE_SIDE / side, Math.max(1, Math.min(4, 800 / side))),
         w = Math.round(im.width * ratio),
         h = Math.round(im.height * ratio);
-      if (w < 80 || h < 60) throw new Error(t('photos.tooSmall', { name: file.name }));
       const c = canvas(w, h),
         ctx = c.getContext('2d', { willReadFrequently: true });
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, w, h);
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(im, 0, 0, w, h);
       const px = ctx.getImageData(0, 0, w, h);
       await new Promise((r) => setTimeout(r, 0));

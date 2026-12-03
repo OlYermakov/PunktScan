@@ -147,6 +147,8 @@ export default {
   'ocr.secondResult':
     ' Deuxième reconnaissance : {agreed} valeurs sur {compared} lues de même, {replaced} reprises.',
   'ocr.skipped': ' Des lignes ont été ignorées — ouvrez « Résultat de la reconnaissance ».',
+  'ocr.textHeights':
+    ' La quatrième colonne contient du texte, pas des altitudes, et n’a pas été reprise.',
   'ocr.replaceConfirm':
     'Une nouvelle reconnaissance remplace les points de cette photo, y compris les corrections manuelles. Continuer ?',
   'ocr.done': 'Terminé',
